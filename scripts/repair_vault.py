@@ -85,6 +85,11 @@ COMPREHENSION_ANSWERS = {
 PASSAGE_REBINDS = {
     "ebdeeba9dacb29b1": "fullmock_p4",  # Q66 corporate culture values ...
     "2447938108e90e5f": "fullmock_p4",  # Q67 "ironically" and creativity ...
+    # Model set 2: the opening question of the environment reading was left
+    # on the education reading (its options are about environmental
+    # protection), so the group66-70 sat one question short of its
+    # direction line.
+    "5f08ba6a01e20442": "set2_p4",      # set2 Q66 main purpose of passage
 }
 
 GRAMMAR_ANSWER_FIXES = {
@@ -673,6 +678,55 @@ DETACH_PROTECTED = {
     "ctet-p1-2020-pyq_q134",
     "ctet-p1-2021-pyq_q128",
     "ctet-p1-2021-pyq_q135",
+    # Standalone language-skill questions (skills / BICS / CLT) that the
+    # seed-window rule pulled onto the reading printed just above them.
+    # They do not belong to any reading and must stay unbound: the UTET
+    # Paper-1 model sets 2-10 print them right after the second reading.
+    "efadd4769843a38a",  # set2 Q71 listening/reading skills
+    "d7042cf93b346018",  # set2 Q72 CLT approach
+    "e7bb70cfbe8e45ec",  # set2 Q73 home language
+    "62cbe8b06e2d9ee7",
+    "c56b7b984edb60d5",
+    "bd9bf8ec034b1d54",
+    "71de91626d2b8fe4",
+    "2bebbc4433410d18",
+    "878f53f6c3583b98",
+    "d1a065db72205027",
+    "59fed881de9a6be8",
+    "00393c5506e91802",
+    "6742742d93dffe75",
+    "3ea641013219ae57",
+    "02d3f62fbf87207b",
+    "873b7ccb79b1b9aa",
+    "12bc99316618a61b",
+    "1ca897497ce1cfc9",
+    "1afb1a78127f560c",
+    # Meta questions about designing comprehension questions - they mention
+    # "a passage" but never depend on one, so attach_orphan must leave them.
+    "ctet-p2-ms-mock-07_q085",
+    "ctet-p2-sst-mock-06_q086",
+}
+
+# Questions that must never carry a reading.  The seed-window rule and
+# attach_orphan both keep their hands off (DETACH_PROTECTED); this list
+# actively unbinds them when a source dump imported them attached.
+FORCE_DETACH_IDS = DETACH_PROTECTED - {
+    "ctet-p1-2020-pyq_q134",
+    "ctet-p1-2021-pyq_q128",
+    "ctet-p1-2021-pyq_q135",
+}
+
+# Copied direction lines that still carry the donor's question numbers.
+# The attachment is correct; only the printed "प्रश्न x-y" heading is not.
+PASSAGE_DIR_FIXES = {
+    "utet-p2-set-d__stim_070": (
+        "निर्देश (प्रश्न 67–73): Read the passage given below and answer the "
+        "questions that follow by selecting the most appropriate answer."
+    ),
+    "utet-p2-set-e__stim_085": (
+        "निर्देश (प्रश्न 82–88): Read the passage given below and answer the "
+        "questions that follow by selecting the most appropriate answer."
+    ),
 }
 
 # A passage that was built by merging two different readings.  The second
@@ -771,6 +825,10 @@ def attach_orphan_questions(conn: sqlite3.Connection) -> int:
         "FROM questions q JOIN appearances a ON a.question_id = q.id "
         "WHERE q.passage_id IS NULL"
     ).fetchall():
+        if row[0] in DETACH_PROTECTED:
+            # A self-contained question that only mentions "a passage" in
+            # the abstract must never be given a random reading.
+            continue
         text = " ".join(
             str(value or "") for value in (row[1], row[2], row[3], row[4])
         ).lower()
@@ -1477,6 +1535,48 @@ def rebind_misattached_questions(conn: sqlite3.Connection) -> int:
     return rebound
 
 
+def force_detach_questions(conn: sqlite3.Connection) -> int:
+    """Unbinds the self-contained questions of ``FORCE_DETACH_IDS``.
+
+    DETACH_PROTECTED keeps the binding rules away from them; this step
+    removes a wrong reading a source dump may already have given them.
+    Idempotent: an unbound question is left as it is.
+    """
+    detached = 0
+    for qid in sorted(FORCE_DETACH_IDS):
+        row = conn.execute(
+            "SELECT passage_id, seq_in_passage FROM questions WHERE id = ?", (qid,)
+        ).fetchone()
+        if row is None or (row[0] is None and row[1] is None):
+            continue
+        conn.execute(
+            "UPDATE questions SET passage_id = NULL, seq_in_passage = NULL "
+            "WHERE id = ?",
+            (qid,),
+        )
+        detached += 1
+    return detached
+
+
+def apply_passage_dir_fixes(conn: sqlite3.Connection) -> int:
+    """Rewrites direction lines that carry the donor's question numbers.
+
+    Idempotent: a direction that already reads correctly is left alone.
+    """
+    fixed = 0
+    for pid, dir_text in PASSAGE_DIR_FIXES.items():
+        row = conn.execute(
+            "SELECT dir_text FROM passages WHERE id = ?", (pid,)
+        ).fetchone()
+        if row is None or row[0] == dir_text:
+            continue
+        conn.execute(
+            "UPDATE passages SET dir_text = ? WHERE id = ?", (dir_text, pid)
+        )
+        fixed += 1
+    return fixed
+
+
 # The import dropped the leading statement label of truth-value options:
 # "(A) is true but (B) is false." arrived as "is true but (B) is false.",
 # so the candidate could not tell which statement the option asserted.
@@ -1610,6 +1710,8 @@ def repair_database() -> None:
         reattached = attach_orphan_questions(conn)
         orphans = replace_passage_orphans(conn)
         rebound = rebind_misattached_questions(conn)
+        detached = force_detach_questions(conn)
+        dir_fixed = apply_passage_dir_fixes(conn)
         refilled = replace_unanswerable_questions(conn)
         english = repair_foreign_english(conn)
         keys = repair_answer_key_conflicts(conn)
@@ -1650,6 +1752,8 @@ def repair_database() -> None:
             f"  questions re-attached to a text : {reattached}\n"
             f"  orphan questions replaced        : {orphans}\n"
             f"  mis-bound questions re-attached  : {rebound}\n"
+            f"  standalone questions detached    : {detached}\n"
+            f"  passage directions corrected     : {dir_fixed}\n"
             f"  unanswerable slots refilled      : {refilled}\n"
             f"  english translations restored    : {english['stem']} stems / "
             f"{english['options']} option lists"
