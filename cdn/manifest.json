@@ -2,7 +2,7 @@
   "schema": 2,
   "bank_version": 2026102021,
   "bank_version_str": "20261224_master_vault_clean_v21",
-  "generated": "2026-12-24T10:59:54Z",
+  "generated": "2026-12-24T11:50:07Z",
   "total": 9720,
   "papers_count": 63,
   "topics": [
@@ -2562,10 +2562,10 @@
       ]
     },
     {
-      "id": "0009-ae8cb19a20a0",
-      "file": "packs/pack-0009-ae8cb19a20a0.json",
-      "sha256": "ae8cb19a20a0086d9a7d42dfefa10d23cb327ad611893322adb96f65112fc493",
-      "bytes": 116641,
+      "id": "0009-233cb46927ff",
+      "file": "packs/pack-0009-233cb46927ff.json",
+      "sha256": "233cb46927ff222d6d4cbe3fcb33079438b266f5018bc98bcada39285a0060a4",
+      "bytes": 116529,
       "count": 200,
       "sections": [
         "cdp",
@@ -2573,40 +2573,40 @@
       ]
     },
     {
-      "id": "0010-0feb3d7fac95",
-      "file": "packs/pack-0010-0feb3d7fac95.json",
-      "sha256": "0feb3d7fac95b3d8d344d5b19254ed1be7afe1c29850578d50b049d6578eded8",
-      "bytes": 103742,
+      "id": "0010-6c5b50591d37",
+      "file": "packs/pack-0010-6c5b50591d37.json",
+      "sha256": "6c5b50591d37e3a32cbc1e76fd78cb93ee09f272e13259dc3ebfd7e5aac6e1d6",
+      "bytes": 102901,
       "count": 200,
       "sections": [
         "english"
       ]
     },
     {
-      "id": "0011-e661f4feb159",
-      "file": "packs/pack-0011-e661f4feb159.json",
-      "sha256": "e661f4feb159717d385dc6e3c0581a7e9e3974ca7cbf7eba1dfec80cc1ee39e1",
-      "bytes": 108122,
+      "id": "0011-89e37ca6678b",
+      "file": "packs/pack-0011-89e37ca6678b.json",
+      "sha256": "89e37ca6678bca9e8fc2dba7b48d43e05117a594997d5e89ac2c7139aa7e6de6",
+      "bytes": 108056,
       "count": 200,
       "sections": [
         "english"
       ]
     },
     {
-      "id": "0012-ccb4915d876c",
-      "file": "packs/pack-0012-ccb4915d876c.json",
-      "sha256": "ccb4915d876c8f30640890e01fa9986e58558fe9f5fb3e25215a7f113f31db31",
-      "bytes": 105722,
+      "id": "0012-8a1cd408bf09",
+      "file": "packs/pack-0012-8a1cd408bf09.json",
+      "sha256": "8a1cd408bf09af5112665c98b493dd688b34acf93f40160f2dcf986dc1acc2b9",
+      "bytes": 104726,
       "count": 200,
       "sections": [
         "english"
       ]
     },
     {
-      "id": "0013-cb54fffa7549",
-      "file": "packs/pack-0013-cb54fffa7549.json",
-      "sha256": "cb54fffa75496b5d6e43bace860559556e14b3ec9391c12dc74d486f6ead337f",
-      "bytes": 115257,
+      "id": "0013-302980e88d52",
+      "file": "packs/pack-0013-302980e88d52.json",
+      "sha256": "302980e88d5277b83d6eba199f95530efd25639c7afd789ac5c157374273ac5e",
+      "bytes": 114349,
       "count": 200,
       "sections": [
         "english",
@@ -2799,20 +2799,20 @@
       ]
     },
     {
-      "id": "0032-b29d94049861",
-      "file": "packs/pack-0032-b29d94049861.json",
-      "sha256": "b29d94049861505b512278979a6f62817d14525baf7e2b4b3f8ec41661ff57f9",
-      "bytes": 135124,
+      "id": "0032-6cfd6795fa10",
+      "file": "packs/pack-0032-6cfd6795fa10.json",
+      "sha256": "6cfd6795fa100cfc9b0d34c31fb1fca3f8be3e151462bd362bea4584304b374a",
+      "bytes": 134305,
       "count": 200,
       "sections": [
         "lang2_english"
       ]
     },
     {
-      "id": "0033-5b33033c6790",
-      "file": "packs/pack-0033-5b33033c6790.json",
-      "sha256": "5b33033c679030470ac220da5d0112b5f5867006e6c831a98d9dcab107025c97",
-      "bytes": 127086,
+      "id": "0033-d587d3dec17e",
+      "file": "packs/pack-0033-d587d3dec17e.json",
+      "sha256": "d587d3dec17e4b76d7bcb66c6e9d88beb4dd8ae702ea01b0f1e02ccde87c5769",
+      "bytes": 126265,
       "count": 200,
       "sections": [
         "lang2_english",
