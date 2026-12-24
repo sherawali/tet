@@ -1310,6 +1310,15 @@ ENGLISH_OPTION_COPIES: dict[str, str] = {
 # The English option list of these questions belongs to another question
 # (or to no question at all), so it is written down instead of copied.
 ENGLISH_OPTION_FIXES: dict[str, list[str]] = {
+    # The stem ends with `This -` and every English option has to complete
+    # that sentence, exactly like the Hindi option list already does.  The
+    # import had cut the options down to bare fragments ("is true.").
+    "0faa8f32e3bfaf21": [
+        "This is true.",
+        "This shows the difference in intellectual ability of boys and girls.",
+        "This demonstrates gender bias.",
+        "None of the above",
+    ],
     "b6692a656a1cf07d": [
         "P \u00d7 R \u00d7 T",
         "(P \u00d7 R \u00d7 T) / 100",

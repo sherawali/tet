@@ -77,6 +77,16 @@ COMPREHENSION_ANSWERS = {
     "7998ee518e47fa78": 1,
 }
 
+# The two workaholism questions that open the second reading of the UTET
+# 2023 full mock were imported under the Tagore reading.  The printed
+# booklet shows them as questions 66-67 of `fullmock_p4` (direction
+# "प्रश्न 66-69"), so the re-bind puts them back on the text their options
+# discuss.  `renumber_passages` rewrites the sequence numbers afterwards.
+PASSAGE_REBINDS = {
+    "ebdeeba9dacb29b1": "fullmock_p4",  # Q66 corporate culture values ...
+    "2447938108e90e5f": "fullmock_p4",  # Q67 "ironically" and creativity ...
+}
+
 GRAMMAR_ANSWER_FIXES = {
     "bf282c92c0146a34": 3,  # By the next month ... have completed
     "6481a19579f98188": 3,  # In the Middle Ages ... couldn't
@@ -914,16 +924,22 @@ def replace_passage_orphans(conn: sqlite3.Connection) -> int:
             if not group:
                 continue
 
-            # If a member of the group still has a reading, the whole group
-            # belongs to it.
+            # If a member of the group still has a reading, the members that
+            # lost theirs are given that reading back.  A member that already
+            # carries a reading is never re-pointed: two adjacent readings
+            # (questions 61-65 and 66-69 of one paper, for example)
+            # legitimately share the +-3 window, and forcing the window onto
+            # its first passage silently moved the second group onto the
+            # wrong text.
             passage_ids = [r[4] for r in group if r[4]]
             if passage_ids:
                 target = passage_ids[0]
                 for member in group:
-                    conn.execute(
-                        "UPDATE questions SET passage_id = ? WHERE id = ?",
-                        (target, member[0]),
-                    )
+                    if not member[4]:
+                        conn.execute(
+                            "UPDATE questions SET passage_id = ? WHERE id = ?",
+                            (target, member[0]),
+                        )
                     handled.add(member[0])
                 continue
 
@@ -1437,6 +1453,83 @@ def repair_english_alignment(conn: sqlite3.Connection) -> dict:
     return stats
 
 
+def rebind_misattached_questions(conn: sqlite3.Connection) -> int:
+    """Puts a question back on the reading it was printed with.
+
+    The seed-window logic of ``replace_passage_orphans`` cannot know which
+    of two adjacent readings a question belongs to, so the few questions
+    that were imported under the wrong one are listed explicitly here.
+    Idempotent: a question that already points at the target reading is
+    left alone.  The sequence numbers are rewritten later by
+    ``renumber_passages``.
+    """
+    rebound = 0
+    for qid, pid in PASSAGE_REBINDS.items():
+        row = conn.execute(
+            "SELECT passage_id FROM questions WHERE id = ?", (qid,)
+        ).fetchone()
+        if row is None or row[0] == pid:
+            continue
+        conn.execute(
+            "UPDATE questions SET passage_id = ? WHERE id = ?", (pid, qid)
+        )
+        rebound += 1
+    return rebound
+
+
+# The import dropped the leading statement label of truth-value options:
+# "(A) is true but (B) is false." arrived as "is true but (B) is false.",
+# so the candidate could not tell which statement the option asserted.
+_STATEMENT_OPTION_START = re.compile(r"^\s*is\s+(true|false)\b", re.IGNORECASE)
+_STATEMENT_OPTION_LABEL = re.compile(r"\(([ABR])\)")
+
+
+def _restore_statement_label(option: str) -> str:
+    """Re-adds the dropped (A)/(B) label in front of a statement option."""
+    if not isinstance(option, str) or not _STATEMENT_OPTION_START.match(option):
+        return option
+    embedded = _STATEMENT_OPTION_LABEL.search(option)
+    # "(B) is true but (A) is false." is the B-statement: it quotes (A)
+    # first, so the dropped label has to be (B).  Every other statement
+    # (the A/R pair, a lone "is true.") asserted (A).
+    prefix = "(B) " if embedded and embedded.group(1) == "A" else "(A) "
+    return prefix + option.lstrip()
+
+
+def repair_statement_option_labels(conn: sqlite3.Connection) -> int:
+    """Restores the dropped (A)/(B) label of statement option lists.
+
+    The rule is a pattern, not a per-question table, so it keeps working
+    when the vault is re-imported.  Idempotent: once the label is back the
+    option no longer starts with a bare "is true"/"is false".
+    """
+    fixed = 0
+    rows = conn.execute(
+        "SELECT id, options_english, options_hindi FROM questions "
+        "WHERE options_english LIKE '%\"is true%' "
+        "   OR options_english LIKE '%\"is false%' "
+        "   OR options_hindi LIKE '%\"is true%' "
+        "   OR options_hindi LIKE '%\"is false%'"
+    ).fetchall()
+    for qid, raw_en, raw_hi in rows:
+        for column, raw in (("options_english", raw_en), ("options_hindi", raw_hi)):
+            try:
+                options = json.loads(raw) if raw else None
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(options, list):
+                continue
+            restored = [_restore_statement_label(option) for option in options]
+            if restored == options:
+                continue
+            conn.execute(
+                f"UPDATE questions SET {column} = ? WHERE id = ?",
+                (json.dumps(restored, ensure_ascii=False, separators=(",", ":")), qid),
+            )
+            fixed += 1
+    return fixed
+
+
 def repair_database() -> None:
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -1516,10 +1609,12 @@ def repair_database() -> None:
         merged = split_merged_passages(conn)
         reattached = attach_orphan_questions(conn)
         orphans = replace_passage_orphans(conn)
+        rebound = rebind_misattached_questions(conn)
         refilled = replace_unanswerable_questions(conn)
         english = repair_foreign_english(conn)
         keys = repair_answer_key_conflicts(conn)
         texts = repair_option_texts(conn)
+        labels = repair_statement_option_labels(conn)
         orphan_questions = repair_orphan_questions(conn)
         alignment = repair_english_alignment(conn)
         normalise_modules(conn)
@@ -1554,6 +1649,7 @@ def repair_database() -> None:
             f"  merged passages split           : {merged}\n"
             f"  questions re-attached to a text : {reattached}\n"
             f"  orphan questions replaced        : {orphans}\n"
+            f"  mis-bound questions re-attached  : {rebound}\n"
             f"  unanswerable slots refilled      : {refilled}\n"
             f"  english translations restored    : {english['stem']} stems / "
             f"{english['options']} option lists"
@@ -1561,6 +1657,7 @@ def repair_database() -> None:
             f"  conflicting answer keys fixed    : {keys['groups']} groups / "
             f"{keys['questions']} questions\n"
             f"  option texts corrected           : {texts['changed']}\n"
+            f"  statement option labels restored : {labels}\n"
             f"  stimulus-less questions replaced : {orphan_questions['replaced']}\n"
             f"  english alignment restored      : {alignment['stems']} stems / "
             f"{alignment['options']} option lists / {alignment['answers']} answer keys\n"
